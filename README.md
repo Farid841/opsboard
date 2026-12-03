@@ -1,6 +1,6 @@
 # OpsBoard
 
-Team task & operations dashboard — **Django REST Framework** API + **React (TypeScript)** frontend.
+Team task and operations dashboard, with a **Django REST Framework** API and a **React (TypeScript)** frontend.
 
 ![Dashboard](docs/dashboard.png)
 
@@ -28,7 +28,7 @@ docker compose up --build
 docker compose exec backend python manage.py seed_demo
 ```
 
-Open http://localhost:8080 — login `manager` / `demo1234` (staff: `alex`, `sam`, `nina`).
+Open http://localhost:8080 and log in with `manager` / `demo1234` (staff: `alex`, `sam`, `nina`).
 
 ## Run locally
 
