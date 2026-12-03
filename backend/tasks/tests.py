@@ -43,5 +43,11 @@ class TaskApiTests(APITestCase):
         self.assertEqual(export["Content-Type"], "text/csv")
         self.assertIn(b"Mine", export.content)
 
+    def test_overdue_filter(self):
+        from datetime import date
+        Task.objects.create(title="Late", assignee=self.staff, due_date=date(2020, 1, 1))
+        self.client.force_authenticate(self.manager)
+        self.assertEqual(self.client.get("/api/tasks/?overdue=true").data["count"], 1)
+
     def test_requires_auth(self):
         self.assertEqual(self.client.get("/api/tasks/").status_code, 401)

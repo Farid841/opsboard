@@ -1,20 +1,32 @@
 import { useDeferredValue, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { downloadCsv, tokens } from '../api'
-import StatsPanel from '../components/StatsPanel'
-import TaskForm from '../components/TaskForm'
-import TaskTable from '../components/TaskTable'
-import { useStats, useTasks, useUsers, type Filters } from '../hooks'
-import { STATUS_LABELS, type User } from '../types'
+import NewTask from '../components/NewTask'
+import Sidebar, { type View } from '../components/Sidebar'
+import TaskList from '../components/TaskList'
+import Workload from '../components/Workload'
+import { useStats, useTasks, useUsers } from '../hooks'
+import type { User } from '../types'
+
+const TITLES: Record<View, string> = {
+  all: 'All tasks', todo: 'To do', in_progress: 'In progress', done: 'Done', overdue: 'Overdue',
+}
 
 export default function Dashboard({ me }: { me: User }) {
   const isManager = me.role === 'manager'
-  const [filters, setFilters] = useState<Filters>({ status: '', search: '' })
-  const query = useDeferredValue(filters)
-  const tasks = useTasks(query)
-  const stats = useStats(query)
-  const users = useUsers(isManager)
+  const [view, setView] = useState<View>('all')
+  const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
   const qc = useQueryClient()
+
+  const filters = {
+    search: deferredSearch,
+    status: view === 'all' || view === 'overdue' ? '' : view,
+    overdue: view === 'overdue' ? 'true' : '',
+  }
+  const tasks = useTasks(filters)
+  const stats = useStats({ search: deferredSearch })
+  const users = useUsers(isManager)
 
   function logout() {
     tokens.clear()
@@ -23,33 +35,22 @@ export default function Dashboard({ me }: { me: User }) {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">OpsBoard</h1>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-slate-500">{me.username} · {me.role}</span>
-          <button className="text-slate-500 hover:text-slate-900" onClick={logout}>Log out</button>
-        </div>
-      </header>
+    <div className="md:flex">
+      <Sidebar me={me} stats={stats.data} view={view} onView={setView} search={search} onSearch={setSearch} onLogout={logout} />
 
-      {stats.data && <StatsPanel stats={stats.data} />}
-      {isManager && <TaskForm users={users.data ?? []} />}
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-8 md:px-10">
+        <header className="flex items-end justify-between gap-4">
+          <div>
+            <p className="text-[13px] text-muted">OpsBoard</p>
+            <h1 className="text-[34px] leading-tight font-bold tracking-tight">{TITLES[view]}</h1>
+          </div>
+          <button className="btn-plain" onClick={() => downloadCsv(filters)}>Export CSV</button>
+        </header>
 
-      <div className="flex flex-wrap gap-2">
-        <input
-          className="input flex-1"
-          placeholder="Search tasks…"
-          value={filters.search}
-          onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-        />
-        <select className="input w-auto" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
-          <option value="">All statuses</option>
-          {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <button className="btn-outline" onClick={() => downloadCsv(query)}>Export CSV</button>
-      </div>
-
-      <TaskTable tasks={tasks.data?.results ?? []} canManage={isManager} />
+        {view === 'all' && stats.data && <Workload stats={stats.data} />}
+        {isManager && <NewTask users={users.data ?? []} />}
+        <TaskList tasks={tasks.data?.results ?? []} canManage={isManager} />
+      </main>
     </div>
   )
 }

@@ -36,7 +36,11 @@ class TaskViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Task.objects.select_related("assignee")
-        return qs if is_manager(self.request.user) else qs.filter(assignee=self.request.user)
+        if not is_manager(self.request.user):
+            qs = qs.filter(assignee=self.request.user)
+        if self.request.query_params.get("overdue") == "true":
+            qs = qs.filter(due_date__lt=timezone.localdate()).exclude(status=Task.Status.DONE)
+        return qs
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
